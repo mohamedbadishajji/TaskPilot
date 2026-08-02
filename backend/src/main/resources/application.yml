@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: taskpilot-backend
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/taskpilot}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect     # visual DB browser at http://localhost:8080/h2-console
+
+server:
+  port: 8080
+
+taskpilot:
+  jwt:
+    secret: ${JWT_SECRET:change-this-super-secret-key-in-production-min-32-bytes}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
