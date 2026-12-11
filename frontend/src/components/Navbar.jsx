@@ -1,20 +1,28 @@
-﻿import React from "react"
-import { Link, useNavigate } from "react-router-dom"
+import React from "react"
+import { Link, NavLink, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
+import Avatar from "./Avatar.jsx"
+import BrandMark from "./BrandMark.jsx"
+import ThemeToggle from "./ThemeToggle.jsx"
 
 export default function Navbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 40px", borderBottom: "1px solid var(--border)" }}>
-      <Link to="/projects" className="gradient-text" style={{ fontWeight: 800, fontSize: 20, textDecoration: "none" }}>TaskPilot</Link>
+    <header className="topbar">
+      <Link to="/projects" className="brand"><BrandMark />TaskPilot</Link>
+      <nav className="topbar-nav" aria-label="Main">
+        <NavLink to="/projects" end className={({ isActive }) => `topbar-link${isActive ? " is-active" : ""}`}>Home</NavLink>
+      </nav>
       {user && (
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>{user.fullName}</span>
-          <button className="btn-ghost" onClick={() => { logout(); navigate("/login") }}>Log out</button>
+        <div className="topbar-user">
+          <ThemeToggle />
+          <Avatar user={user} />
+          <span className="who">{user.fullName}</span>
+          <button className="btn btn-quiet" onClick={() => { logout(); navigate("/login") }}>Sign out</button>
         </div>
       )}
-    </div>
+    </header>
   )
 }

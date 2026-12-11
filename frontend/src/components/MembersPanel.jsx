@@ -1,68 +1,97 @@
 ﻿import React, { useEffect, useState } from "react"
-import api from "../api/client.js"
-import ColorSelect from "./ColorSelect.jsx"
+import api, { errorMessage } from "../api/client.js"
+import Dialog from "./Dialog.jsx"
+import Notice from "./Notice.jsx"
+import Avatar from "./Avatar.jsx"
 
-const ASSIGNEE_PALETTE = ["#8b5cf6", "#22d3ee", "#34d399", "#fb923c", "#ec4899", "#fbbf24"]
-
-export default function MembersPanel({ projectId, members, onClose, onChange }) {
+// Owners add and remove people; anyone can leave. The server enforces the same rules.
+export default function MembersPanel({ projectId, members, currentUserId, isOwner, onClose, onChange, onLeft }) {
   const [allUsers, setAllUsers] = useState([])
   const [selectedUserId, setSelectedUserId] = useState("")
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
-    api.get("/users").then(({ data }) => setAllUsers(data)).catch(() => setError("Could not load users"))
-  }, [])
+    if (!isOwner) return
+    api.get("/users").then(({ data }) => setAllUsers(data)).catch((err) => setError(errorMessage(err, "The list of people couldn't be loaded.")))
+  }, [isOwner])
 
-  const memberUserIds = new Set(members.map((m) => m.user.id))
-  const addableUsers = allUsers.filter((u) => !memberUserIds.has(u.id))
+  const memberIds = new Set(members.map((m) => m.user.id))
+  const addable = allUsers.filter((u) => !memberIds.has(u.id))
+  const ownerCount = members.filter((m) => m.role === "OWNER").length
 
-  const userOptions = addableUsers.map((u) => ({
-    value: u.id,
-    label: `${u.fullName} (@${u.username})`,
-    color: ASSIGNEE_PALETTE[u.id % ASSIGNEE_PALETTE.length]
-  }))
-
-  const handleAdd = async (e) => {
-    e.preventDefault()
+  const run = async (action, fallback) => {
+    setBusy(true)
     setError("")
-    if (!selectedUserId) return
     try {
-      await api.post(`/projects/${projectId}/members`, { userId: Number(selectedUserId), role: "MEMBER" })
-      setSelectedUserId("")
-      onChange()
+      await action()
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to add member")
+      setError(errorMessage(err, fallback))
+    } finally {
+      setBusy(false)
     }
   }
 
-  return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
-      <div onClick={(e) => e.stopPropagation()} className="glass-card fade-in-up" style={{ padding: 28, width: 380, background: "#14112a" }}>
-        <h3 style={{ marginTop: 0 }}>Project members</h3>
-        {error && <p style={{ color: "#f472b6", fontSize: 13 }}>{error}</p>}
-        <ul style={{ listStyle: "none", padding: 0, margin: "0 0 16px" }}>
-          {members.map((m) => (
-            <li key={m.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 14 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ width: 8, height: 8, borderRadius: "50%", background: ASSIGNEE_PALETTE[m.user.id % ASSIGNEE_PALETTE.length], flexShrink: 0 }} />
-                {m.user.fullName} <span style={{ color: "var(--muted)", fontSize: 12 }}>@{m.user.username}</span>
-              </span>
-              <span className="badge" style={{ background: "rgba(139,92,246,0.15)", color: "#c4b5fd" }}>{m.role}</span>
-            </li>
-          ))}
-        </ul>
+  const handleAdd = (e) => {
+    e.preventDefault()
+    if (!selectedUserId) return
+    run(async () => {
+      await api.post(`/projects/${projectId}/members`, { userId: Number(selectedUserId), role: "MEMBER" })
+      setSelectedUserId("")
+      await onChange()
+    }, "That person couldn't be added.")
+  }
 
-        {userOptions.length > 0 ? (
-          <form onSubmit={handleAdd} style={{ display: "flex", gap: 8 }}>
-            <ColorSelect value={selectedUserId} onChange={setSelectedUserId} options={userOptions} placeholder="Choose a person..." />
-            <button type="submit" className="btn-primary">Add</button>
+  const handleRemove = (member) => run(async () => {
+    await api.delete(`/projects/${projectId}/members/${member.user.id}`)
+    if (member.user.id === currentUserId) onLeft()
+    else await onChange()
+  }, member.user.id === currentUserId ? "You couldn't leave the project." : "That person couldn't be removed.")
+
+  return (
+    <Dialog title="Members" onClose={onClose} width={480}>
+      <Notice onDismiss={() => setError("")}>{error}</Notice>
+
+      <ul className="member-list">
+        {members.map((m) => {
+          const isMe = m.user.id === currentUserId
+          const lastOwner = m.role === "OWNER" && ownerCount <= 1
+          const canRemove = !lastOwner && (isOwner || isMe)
+          return (
+            <li key={m.id}>
+              <Avatar user={m.user} size="lg" />
+              <div style={{ minWidth: 0 }}>
+                <div className="member-name">{m.user.fullName}{isMe && " (you)"}</div>
+                <div className="member-handle">@{m.user.username}</div>
+              </div>
+              <span className="role">{m.role === "OWNER" ? "Owner" : "Member"}</span>
+              {canRemove && (
+                <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => handleRemove(m)}>
+                  {isMe ? "Leave" : "Remove"}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      {isOwner && (
+        addable.length > 0 ? (
+          <form onSubmit={handleAdd} style={{ marginBottom: 18 }}>
+            <label className="label" htmlFor="add-member" style={{ display: "block", marginBottom: 5 }}>Add someone to this project</label>
+            <div className="add-member">
+              <select id="add-member" className="select" value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
+                <option value="">Choose a person</option>
+                {addable.map((u) => <option key={u.id} value={u.id}>{u.fullName} (@{u.username})</option>)}
+              </select>
+              <button type="submit" className="btn btn-primary" disabled={busy || !selectedUserId}>Add</button>
+            </div>
+            <p className="hint" style={{ marginTop: 6 }}>Removing someone unassigns their tasks in this project.</p>
           </form>
         ) : (
-          <p style={{ color: "var(--muted)", fontSize: 13 }}>Everyone registered is already a member. Have a teammate register at /register, then reopen this panel.</p>
-        )}
-
-        <button className="btn-ghost" style={{ marginTop: 14, width: "100%" }} onClick={onClose}>Close</button>
-      </div>
-    </div>
+          <p className="hint" style={{ marginBottom: 18 }}>Everyone with an account is already here. Teammates need to create an account before you can add them.</p>
+        )
+      )}
+    </Dialog>
   )
 }

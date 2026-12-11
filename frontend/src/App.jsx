@@ -1,5 +1,5 @@
 import React from "react"
-import { Routes, Route, Navigate } from "react-router-dom"
+import { Routes, Route, Navigate, Link } from "react-router-dom"
 import Navbar from "./components/Navbar.jsx"
 import Login from "./pages/Login.jsx"
 import Register from "./pages/Register.jsx"
@@ -9,27 +9,38 @@ import Dashboard from "./pages/Dashboard.jsx"
 import ProtectedRoute from "./components/ProtectedRoute.jsx"
 import { useAuth } from "./context/AuthContext.jsx"
 
-function Shell({ children }) {
-  const { token } = useAuth()
+function Signed({ children }) {
   return (
-    <>
-      {token && <Navbar />}
-      {children}
-    </>
+    <ProtectedRoute>
+      <Navbar />
+      <main>{children}</main>
+    </ProtectedRoute>
+  )
+}
+
+function NotFound() {
+  return (
+    <div className="page page-narrow">
+      <div className="empty">
+        <h3>This page doesn't exist</h3>
+        <p>The link may be old or mistyped.</p>
+        <Link className="btn btn-primary" to="/projects">Go to your projects</Link>
+      </div>
+    </div>
   )
 }
 
 export default function App() {
+  const { token } = useAuth()
   return (
-    <Shell>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
-        <Route path="/projects/:projectId" element={<ProtectedRoute><Board /></ProtectedRoute>} />
-        <Route path="/projects/:projectId/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/" element={<Navigate to="/projects" replace />} />
-      </Routes>
-    </Shell>
+    <Routes>
+      <Route path="/login" element={token ? <Navigate to="/projects" replace /> : <Login />} />
+      <Route path="/register" element={token ? <Navigate to="/projects" replace /> : <Register />} />
+      <Route path="/projects" element={<Signed><Projects /></Signed>} />
+      <Route path="/projects/:projectId" element={<Signed><Board /></Signed>} />
+      <Route path="/projects/:projectId/dashboard" element={<Signed><Dashboard /></Signed>} />
+      <Route path="/" element={<Navigate to="/projects" replace />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   )
 }

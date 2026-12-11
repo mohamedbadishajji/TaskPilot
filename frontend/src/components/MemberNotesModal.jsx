@@ -1,66 +1,72 @@
-import React, { useEffect, useState } from "react"
-import api from "../api/client.js"
+import React, { useEffect, useState, useCallback } from "react"
+import api, { errorMessage } from "../api/client.js"
+import Dialog from "./Dialog.jsx"
+import Notice from "./Notice.jsx"
 
+// Private notes a project owner keeps about one member. Only owners can see them.
 export default function MemberNotesModal({ projectId, member, onClose }) {
   const [notes, setNotes] = useState([])
   const [content, setContent] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const url = `/projects/${projectId}/members/${member.user.id}/notes`
 
-  const load = async () => {
-    setLoading(true)
+  const load = useCallback(async () => {
     try {
-      const { data } = await api.get(`/projects/${projectId}/members/${member.user.id}/notes`)
+      const { data } = await api.get(url)
       setNotes(data)
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to load notes")
+      setError(errorMessage(err, "The notes couldn't be loaded."))
     } finally {
       setLoading(false)
     }
-  }
+  }, [url])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [load])
 
   const handleAdd = async (e) => {
     e.preventDefault()
     if (!content.trim()) return
+    setSaving(true)
     setError("")
     try {
-      await api.post(`/projects/${projectId}/members/${member.user.id}/notes`, { content })
+      await api.post(url, { content })
       setContent("")
-      load()
+      await load()
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to add note")
+      setError(errorMessage(err, "The note couldn't be saved."))
+    } finally {
+      setSaving(false)
     }
   }
 
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
-      <div onClick={(e) => e.stopPropagation()} className="glass-card fade-in-up" style={{ padding: 28, width: 420, maxHeight: "80vh", display: "flex", flexDirection: "column", background: "#14112a" }}>
-        <h3 style={{ marginTop: 0 }}>Notes for {member.user.fullName}</h3>
-        {error && <p style={{ color: "#f472b6", fontSize: 13 }}>{error}</p>}
+    <Dialog title={`Notes on ${member.user.fullName}`} onClose={onClose} width={480}>
+      <Notice onDismiss={() => setError("")}>{error}</Notice>
+      <p className="hint" style={{ marginBottom: 10 }}>Only project owners can see these notes.</p>
 
-        <div style={{ flex: 1, overflowY: "auto", marginBottom: 14 }}>
-          {loading && <p style={{ color: "var(--muted)", fontSize: 13 }}>Loading...</p>}
-          {!loading && notes.length === 0 && <p style={{ color: "var(--muted)", fontSize: 13 }}>No notes yet.</p>}
+      {loading ? <p className="hint">Loading notes…</p> : notes.length === 0 ? (
+        <p className="hint" style={{ marginBottom: 14 }}>No notes yet. Use them for 1:1 follow-ups or feedback to remember.</p>
+      ) : (
+        <ul className="note-list">
           {notes.map((n) => (
-            <div key={n.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
-              <div style={{ fontSize: 14, marginBottom: 4 }}>{n.content}</div>
-              <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                {n.author.fullName} &middot; {new Date(n.createdAt).toLocaleString()}
-              </div>
-            </div>
+            <li key={n.id}>
+              <div style={{ whiteSpace: "pre-wrap" }}>{n.content}</div>
+              <div className="note-by">{n.author.fullName}, {new Date(n.createdAt).toLocaleString()}</div>
+            </li>
           ))}
-        </div>
+        </ul>
+      )}
 
-        <form onSubmit={handleAdd}>
-          <textarea className="input-field" placeholder="Write a note..." value={content} onChange={(e) => setContent(e.target.value)} style={{ marginBottom: 8, resize: "vertical" }} rows={3} />
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="btn-ghost" style={{ flex: 1 }} onClick={onClose}>Close</button>
-            <button type="submit" className="btn-primary" style={{ flex: 1 }}>Add note</button>
-          </div>
-        </form>
-      </div>
-    </div>
+      <form onSubmit={handleAdd} style={{ marginBottom: 18 }}>
+        <label className="label visually-hidden" htmlFor="note-content">New note</label>
+        <textarea id="note-content" className="textarea" placeholder="Write a note" value={content}
+                  onChange={(e) => setContent(e.target.value)} maxLength={5000} style={{ marginBottom: 8 }} />
+        <button type="submit" className="btn btn-primary" disabled={saving || !content.trim()}>
+          {saving ? "Saving…" : "Add note"}
+        </button>
+      </form>
+    </Dialog>
   )
 }
