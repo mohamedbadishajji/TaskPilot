@@ -30,6 +30,8 @@ public class TaskResponse {
     private Set<String> labels;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Long version; // send back on PATCH to detect conflicting edits
+    private LocalDateTime completedAt; // when it reached DONE; null otherwise
 
     public static TaskResponse from(Task t) {
         return TaskResponse.builder()
@@ -46,6 +48,8 @@ public class TaskResponse {
                 .labels(t.getLabels())
                 .createdAt(t.getCreatedAt())
                 .updatedAt(t.getUpdatedAt())
+                .version(t.getVersion())
+                .completedAt(t.getCompletedAt())
                 .build();
     }
 }

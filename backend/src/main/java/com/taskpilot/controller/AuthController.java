@@ -4,6 +4,7 @@ import com.taskpilot.dto.AuthResponse;
 import com.taskpilot.dto.LoginRequest;
 import com.taskpilot.dto.RegisterRequest;
 import com.taskpilot.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +26,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        // getRemoteAddr() is the real TCP peer. Behind a reverse proxy, enable
+        // server.forward-headers-strategy so it reflects the client and not the proxy.
+        return ResponseEntity.ok(authService.login(request, http.getRemoteAddr()));
     }
 }

@@ -9,6 +9,7 @@ import com.taskpilot.model.TaskStatus;
 import com.taskpilot.service.TaskService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,7 +28,9 @@ public class TaskController {
         return ResponseEntity.status(HttpStatus.CREATED).body(taskService.createTask(request));
     }
 
-    // All query params are optional -> GET /api/tasks?projectId=1&status=IN_PROGRESS&assigneeId=3
+    // All filters are optional: GET /api/tasks?projectId=1&status=IN_PROGRESS&assigneeId=3&page=0&size=200
+    // Only tasks from the caller's own projects are ever returned. The body is one page of tasks;
+    // the X-Total-Count header carries the total across all pages.
     @GetMapping
     public ResponseEntity<List<TaskResponse>> filter(
             @RequestParam(required = false) Long projectId,
@@ -35,7 +38,9 @@ public class TaskController {
             @RequestParam(required = false) TaskPriority priority,
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(required = false) String label,
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "" + TaskService.DEFAULT_PAGE_SIZE) int size) {
 
         TaskFilterRequest filter = new TaskFilterRequest();
         filter.setProjectId(projectId);
@@ -45,7 +50,10 @@ public class TaskController {
         filter.setLabel(label);
         filter.setSearch(search);
 
-        return ResponseEntity.ok(taskService.filterTasks(filter));
+        Page<TaskResponse> result = taskService.filterTasks(filter, page, size);
+        return ResponseEntity.ok()
+                .header("X-Total-Count", String.valueOf(result.getTotalElements()))
+                .body(result.getContent());
     }
 
     @GetMapping("/{id}")
@@ -54,7 +62,7 @@ public class TaskController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<TaskResponse> update(@PathVariable Long id, @RequestBody TaskUpdateRequest request) {
+    public ResponseEntity<TaskResponse> update(@PathVariable Long id, @Valid @RequestBody TaskUpdateRequest request) {
         return ResponseEntity.ok(taskService.updateTask(id, request));
     }
 

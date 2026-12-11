@@ -7,29 +7,27 @@ import com.taskpilot.model.ProjectMember;
 import com.taskpilot.model.Task;
 import com.taskpilot.model.TaskPriority;
 import com.taskpilot.model.TaskStatus;
-import com.taskpilot.model.User;
 import com.taskpilot.repository.ProjectMemberRepository;
 import com.taskpilot.repository.TaskRepository;
-import com.taskpilot.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
+@Transactional(readOnly = true) // default for reads; writes are marked @Transactional
 @RequiredArgsConstructor
 public class StatsService {
 
     private final TaskRepository taskRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectService projectService;
-    private final CurrentUserProvider currentUserProvider;
 
     public ProjectStatsResponse getProjectStats(Long projectId) {
-        User current = currentUserProvider.getCurrentUser();
-        projectService.requireOwner(projectId, current.getId());
+        projectService.requireOwner(projectId);
 
         List<Task> tasks = taskRepository.findByProjectId(projectId);
         List<ProjectMember> members = projectMemberRepository.findByProjectId(projectId);

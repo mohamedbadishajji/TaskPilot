@@ -9,8 +9,11 @@ import com.taskpilot.model.Role;
 import com.taskpilot.model.User;
 import com.taskpilot.repository.UserRepository;
 import com.taskpilot.security.JwtService;
+import com.taskpilot.security.LoginAttemptService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +28,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final org.springframework.security.core.userdetails.UserDetailsService userDetailsService;
+    private final LoginAttemptService loginAttemptService;
 
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
@@ -49,12 +53,20 @@ public class AuthService {
         return AuthResponse.builder().token(token).user(UserResponse.from(user)).build();
     }
 
-    public AuthResponse login(LoginRequest request) {
+    public AuthResponse login(LoginRequest request, String clientAddress) {
+        loginAttemptService.checkAllowed(clientAddress, request.getUsername()); // 429 while rate limited
+
         // Delegates to Spring Security: checks the username exists and the password matches
         // the stored BCrypt hash. Throws BadCredentialsException if not.
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
-        );
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
+            );
+        } catch (AuthenticationException ex) {
+            loginAttemptService.recordFailure(clientAddress, request.getUsername());
+            throw new BadCredentialsException("Invalid username or password");
+        }
+        loginAttemptService.recordSuccess(clientAddress, request.getUsername());
 
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new BadRequestException("Invalid username or password"));

@@ -74,6 +74,26 @@ public class Task {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    // Optimistic locking: Hibernate bumps this on every update and refuses to save
+    // a copy that was loaded before someone else's change.
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    // When the task last reached DONE (null while it isn't done). Feeds the completion trend.
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    /** Changes the status and keeps completedAt in step with it. */
+    public void moveTo(TaskStatus newStatus) {
+        if (newStatus == TaskStatus.DONE && this.status != TaskStatus.DONE) {
+            this.completedAt = LocalDateTime.now();
+        } else if (newStatus != TaskStatus.DONE) {
+            this.completedAt = null;
+        }
+        this.status = newStatus;
+    }
+
     @PrePersist
     void prePersist() {
         LocalDateTime now = LocalDateTime.now();

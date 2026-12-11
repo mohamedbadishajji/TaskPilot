@@ -4,6 +4,7 @@ import com.taskpilot.dto.UserResponse;
 import com.taskpilot.repository.UserRepository;
 import com.taskpilot.security.CurrentUserProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,8 +25,11 @@ public class UserController {
         return ResponseEntity.ok(UserResponse.from(currentUserProvider.getCurrentUser()));
     }
 
+    // Directory used to pick people to add to a project. Emails are left out on purpose.
     @GetMapping
     public ResponseEntity<List<UserResponse>> list() {
-        return ResponseEntity.ok(userRepository.findAll().stream().map(UserResponse::from).toList());
+        return ResponseEntity.ok(userRepository.findAll(Sort.by("fullName")).stream()
+                .map(UserResponse::publicFrom)
+                .toList());
     }
 }

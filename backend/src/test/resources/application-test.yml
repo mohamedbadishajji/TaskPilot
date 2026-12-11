@@ -1,0 +1,7 @@
+taskpilot:
+  jwt:
+    secret: test-only-secret-that-is-at-least-32-bytes-long!!
+  login:
+    max-failures-per-user: 5
+    max-failures-per-address: 30
+    window: PT15M

@@ -3,6 +3,7 @@ package com.taskpilot.dto;
 import com.taskpilot.model.TaskPriority;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -17,15 +18,16 @@ public class TaskCreateRequest {
     private Long boardId;
 
     @NotBlank
+    @Size(max = 255)
     private String title;
 
+    @Size(max = 10000)
     private String description;
 
     private TaskPriority priority = TaskPriority.MEDIUM;
-
     private Long assigneeId;
-
     private LocalDate dueDate;
 
-    private Set<String> labels = new HashSet<>();
+    @Size(max = 20, message = "at most 20 labels")
+    private Set<@Size(max = 40, message = "labels can be at most 40 characters") String> labels = new HashSet<>();
 }

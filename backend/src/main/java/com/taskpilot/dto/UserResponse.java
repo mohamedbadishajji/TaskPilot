@@ -29,4 +29,14 @@ public class UserResponse {
                 .role(u.getRole())
                 .build();
     }
+
+    // For listing people you don't share a project with yet (e.g. when adding members):
+    // no email, so the user directory can't be used to harvest addresses.
+    public static UserResponse publicFrom(User u) {
+        return UserResponse.builder()
+                .id(u.getId())
+                .username(u.getUsername())
+                .fullName(u.getFullName())
+                .build();
+    }
 }
